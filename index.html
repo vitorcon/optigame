@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Simulador de Optimist</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden;
+    font-family: system-ui, -apple-system, sans-serif; background: #0d3752; }
+  #sea { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: absolute; inset: 0; pointer-events: none; display: none;
+    color: #eaf4fb; }
+  .panel { background: rgba(6, 30, 46, 0.78); border: 1px solid rgba(140,200,235,0.25);
+    border-radius: 10px; padding: 8px 12px; backdrop-filter: blur(3px); }
+
+  #topbar { position: absolute; top: 10px; left: 10px; display: flex; gap: 10px;
+    align-items: flex-start; }
+  #clock { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #clock.pre { color: #ffd12e; }
+  #flags { font-size: 12px; color: #ffd12e; min-height: 14px; }
+  #phase-hint { font-size: 12px; color: #9fdcff; margin-top: 2px; }
+
+  #windbox { position: absolute; top: 10px; right: 10px; text-align: center; }
+  #wind-arrow { font-size: 30px; display: inline-block; transition: transform .3s; }
+  #wind-speed { font-size: 18px; font-weight: 700; }
+  #wind-dir { font-size: 12px; color: #9fdcff; }
+  #wind-trend { font-size: 12px; font-weight: 700; min-height: 15px; }
+  #wind-trend.good { color: #6fd66f; } #wind-trend.bad { color: #ff7a6f; }
+  #minimap { margin-top: 6px; border-radius: 6px; }
+
+  #perf { position: absolute; right: 10px; bottom: 10px; font-size: 13px;
+    display: grid; grid-template-columns: auto auto; gap: 2px 10px; }
+  #perf b { font-size: 19px; font-variant-numeric: tabular-nums; }
+  #perf .lbl { color: #9fdcff; align-self: end; }
+
+  #trim { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 14px;
+    align-items: flex-end; }
+  .bar-group { text-align: center; font-size: 10.5px; color: #cfe8f5; }
+  .bar { position: relative; width: 22px; height: 92px; background: rgba(255,255,255,0.10);
+    border: 1px solid rgba(140,200,235,0.3); border-radius: 5px; margin: 0 auto 4px;
+    overflow: hidden; }
+  .bar .fill { position: absolute; bottom: 0; left: 0; right: 0;
+    background: linear-gradient(#4fb3e8, #2a7fb8); }
+  .bar .optmark { position: absolute; left: 0; right: 0; height: 3px;
+    background: #ffe95e; box-shadow: 0 0 4px #ffe95e; display: none; }
+  .bar .midmark { position: absolute; left: 0; right: 0; height: 2px; bottom: 50%;
+    background: rgba(255,255,255,0.55); }  /* escora: meio = sentado na borda */
+  /* bolina: enche de cima p/ baixo, acompanhando a bolina descendo
+     (A baixa = barra desce junto; Q ergue = barra recolhe p/ cima) */
+  .bar.topdown .fill { top: 0; bottom: auto; }
+  .keys { color: #7fb6d5; font-size: 9.5px; }
+  #heel-wrap { width: 132px; }
+  /* medidor centrado: zero no meio, enche p/ o lado da inclinação/leme */
+  .cmeter { position: relative; height: 10px; background: rgba(255,255,255,0.1);
+    border-radius: 5px; overflow: hidden; border: 1px solid rgba(140,200,235,0.3); }
+  .cmeter .cfill { position: absolute; top: 0; bottom: 0; left: 50%; width: 0;
+    background: #6fd66f; }
+  .cmeter .cmark { position: absolute; top: -1px; bottom: -1px; left: 50%;
+    width: 2px; margin-left: -1px; background: rgba(255,255,255,0.75); }
+  #board-state { color: #ffd12e; }
+  #warn { position: absolute; left: 50%; transform: translateX(-50%); bottom: 185px;
+    font-size: 15px; font-weight: 700; color: #ffd12e; text-shadow: 0 1px 4px #000;
+    text-align: center; }
+
+  #messages { position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    text-align: center; width: 60%; }
+  .msg { display: inline-block; background: rgba(6,30,46,0.85); border-radius: 8px;
+    padding: 4px 14px; margin: 2px; font-size: 13.5px; }
+  .msg.good { color: #6fd66f; } .msg.bad { color: #ff7a6f; } .msg.flag { color: #ffd12e; }
+
+  #standings { position: absolute; top: 120px; left: 10px; font-size: 12.5px;
+    line-height: 1.5; min-width: 130px; }
+  #standings .me { color: #ffe95e; font-weight: 700; }
+
+  /* ---------- menus ---------- */
+  .overlay { position: absolute; inset: 0; display: none; place-content: center;
+    background: linear-gradient(160deg, #0b3049, #124d6e); color: #eaf4fb;
+    overflow: auto; z-index: 10; }
+  #menu { display: flex; flex-direction: column; align-items: center; padding: 24px;
+    justify-content: center; }
+  #menu h1 { font-size: 34px; margin-bottom: 2px; display: flex; align-items: center;
+    gap: 14px; }
+  #classlogo { width: 36px; height: 47px; color: #cfe8f5; }
+  #menu .sub { color: #9fdcff; margin-bottom: 22px; font-size: 14px; }
+  #profilegrid { display: grid; grid-template-columns: minmax(280px, 340px);
+    gap: 12px; margin-bottom: 16px; }
+  #profilegrid label { display: flex; justify-content: space-between;
+    align-items: center; gap: 10px; font-size: 14px; }
+  #profilegrid input[type=range] { width: 130px; }
+  #profilegrid input[type=text] { width: 130px; background: #0d3450; color: #eaf4fb;
+    border: 1px solid rgba(140,200,235,0.5); border-radius: 6px; padding: 5px 8px;
+    font: inherit; font-size: 13px; }
+  #profilegrid .v { color: #ffd12e; font-size: 12px; min-width: 46px; text-align: right; }
+  #briefing, #menu-options { flex-direction: column; align-items: center;
+    justify-content: center; padding: 24px; }
+  #briefing-card { background: rgba(6, 30, 46, 0.82); border: 1px solid
+    rgba(140,200,235,0.35); border-radius: 14px; padding: 26px 32px;
+    max-width: 600px; pointer-events: auto; }
+  #briefing-card h2 { color: #ffd12e; margin-bottom: 14px; }
+  #briefing-body ol { margin: 0 0 6px 22px; line-height: 1.75; font-size: 14.5px; }
+  #briefing-body b { color: #9fdcff; }
+  #briefing-body .val { color: #ffd12e; font-weight: 700; }
+  .btnrow { display: flex; gap: 14px; margin-top: 14px; justify-content: center; }
+  button.secondary { background: #2a6d95; color: #eaf4fb; }
+  button.secondary:hover { background: #3d84af; }
+  #optgrid { display: grid; grid-template-columns: repeat(2, minmax(230px, 290px));
+    gap: 9px 26px; margin-bottom: 16px; }
+  #optgrid label { display: flex; justify-content: space-between; align-items: center;
+    gap: 10px; font-size: 13.5px; }
+  #optgrid select, #optgrid input[type=range] { width: 130px; }
+  #optgrid .v { color: #ffd12e; font-size: 12px; min-width: 46px; text-align: right; }
+  button { pointer-events: auto; background: #ffb02e; color: #26221a; border: 0;
+    font-size: 17px; font-weight: 700; padding: 10px 34px; border-radius: 10px;
+    cursor: pointer; margin-top: 8px; }
+  button:hover { background: #ffc95e; }
+  .helpnote { margin-top: 14px; font-size: 12.5px; color: #9fdcff; max-width: 620px;
+    text-align: center; line-height: 1.5; }
+
+  /* tela de regulagem da vela */
+  #sailscreen { position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%); display: none; z-index: 15;
+    background: rgba(4, 22, 34, 0.93); border: 1px solid rgba(140,200,235,0.4);
+    border-radius: 16px; padding: 18px 22px; gap: 18px; color: #eaf4fb;
+    align-items: center; pointer-events: none;
+    max-width: 94vw; max-height: 92vh; }
+  #sailcv { max-width: min(560px, 55vw); max-height: 74vh; height: auto; }
+  #sail-left { width: 280px; }
+  #sail-cb { pointer-events: auto; display: block; margin: 48px auto 10px;
+    background: #0d3450; color: #eaf4fb; border: 1px solid rgba(140,200,235,0.5);
+    border-radius: 6px; padding: 3px 6px; font: inherit; font-size: 12px; }
+  #sail-cb-opt-txt { color: #ffe95e; }
+  #sail-left h3 { margin-bottom: 12px; color: #9fdcff; }
+  #sail-bars { display: flex; gap: 16px; margin-bottom: 12px; }
+  #sail-bars .bar { height: 120px; }
+  #sail-info { font-size: 13px; line-height: 1.6; color: #cfe8f5; min-height: 58px; }
+  #sail-info b { color: #ffe95e; }
+  .sail-note { font-size: 12px; color: #ffb02e; margin-top: 8px; line-height: 1.5; }
+  #sailcv { background: rgba(10, 45, 68, 0.55); border-radius: 10px; }
+
+  #results { text-align: center; padding: 30px; pointer-events: auto; }
+  #results table { margin: 16px auto; border-collapse: collapse; font-size: 15px; }
+  #results td, #results th { padding: 5px 16px; border-bottom: 1px solid rgba(255,255,255,0.15); }
+  #results .me td { color: #ffe95e; font-weight: 700; }
+  #results .big { font-size: 22px; margin: 12px; }
+
+  #help { position: absolute; inset: 10% 15%; background: rgba(4,22,34,0.96);
+    border: 1px solid rgba(140,200,235,0.4); border-radius: 14px; padding: 26px 34px;
+    display: none; color: #eaf4fb; overflow: auto; z-index: 20; font-size: 13.5px;
+    line-height: 1.65; pointer-events: auto; }
+  #help h2 { margin-bottom: 8px; } #help h3 { margin: 12px 0 4px; color: #9fdcff; }
+  #help kbd { background: #234; padding: 1px 7px; border-radius: 4px; border: 1px solid #456;
+    font-family: inherit; }
+</style>
+</head>
+<body>
+<canvas id="sea"></canvas>
+
+<!-- HUD da regata -->
+<div id="hud">
+  <div id="topbar">
+    <div class="panel">
+      <div id="clock">-5:00</div>
+      <div id="flags"></div>
+      <div id="phase-hint"></div>
+    </div>
+  </div>
+
+  <div id="messages"></div>
+
+  <div id="windbox" class="panel">
+    <div id="wind-arrow">⬇</div>
+    <div id="wind-speed">10 nós</div>
+    <div id="wind-dir">000°</div>
+    <div id="wind-trend"></div>
+    <canvas id="minimap" width="150" height="170"></canvas>
+  </div>
+
+  <div id="standings" class="panel"></div>
+
+  <div id="warn"></div>
+
+  <div id="trim" class="panel">
+    <div class="bar-group">
+      <div class="bar"><div class="fill" id="bar-sheet-fill"></div><div class="optmark" id="bar-sheet-opt"></div></div>
+      Escota<br><span class="keys">↑ caça / ↓ solta</span>
+    </div>
+    <div class="bar-group">
+      <div class="bar topdown"><div class="fill" id="bar-board-fill"></div><div class="optmark" id="bar-board-opt"></div></div>
+      Bolina<br><span class="keys">A abaixa / Q ergue</span>
+    </div>
+    <div class="bar-group">
+      <div class="bar"><div class="fill" id="bar-hike-fill"></div><div class="midmark"></div><div class="optmark" id="bar-hike-opt"></div></div>
+      Escora<br><span class="keys">W escora / S senta</span>
+    </div>
+    <div class="bar-group" id="heel-wrap">
+      <div style="text-align:left; margin-bottom:5px;">Inclinação
+        <div class="cmeter"><div class="cfill" id="heel-fill"></div><div class="cmark"></div></div>
+      </div>
+      <div style="text-align:left; margin-bottom:5px;">Leme
+        <div class="cmeter"><div class="cfill" id="rudder-fill"></div><div class="cmark"></div></div>
+      </div>
+      <div style="text-align:left" class="keys">R = regulagem da vela<br>
+        E = virada automática · H = ajuda</div>
+    </div>
+  </div>
+
+  <div id="perf" class="panel">
+    <span class="lbl">veloc.</span><b><span id="speed">0.0</span> nós</b>
+    <span class="lbl">VMG</span><b><span id="vmg">0.0</span> nós</b>
+    <span class="lbl">TWA</span><b id="twa">–</b>
+    <span class="lbl">posição</span><b id="pos">–</b>
+  </div>
+</div>
+
+<!-- Menu principal: tela 1 — perfil do velejador -->
+<div id="menu" class="overlay">
+  <!-- insígnia oficial da classe (emblema IODA: "I" atravessando o "O") -->
+  <h1><svg id="classlogo" viewBox="0 722.36 250 330" aria-label="insígnia da classe Optimist">
+    <path fill="currentColor" d="m 125,722.375 c -69.035594,0 -125,55.96441 -125,125 0,63.43673 47.270735,115.82415 108.5,123.90625 l 0,67.58095 -13.5,13.5 60,0 -13.5,-13.5 0,-67.58095 C 202.72926,963.19915 250,910.81173 250,847.375 c 0,-69.03559 -55.96441,-125 -125,-125 z m 0,30 c 52.46705,0 95,42.53295 95,95 0,46.83845 -33.89924,85.78192 -78.5,93.59375 l 0,-105.10657 13.5,-13.5 -60,0 13.5,13.5 0,105.10657 C 63.899244,933.15692 30,894.21345 30,847.375 c 0,-52.46705 42.532949,-95 95,-95 z"/>
+  </svg> Simulador de Optimist</h1>
+  <div class="sub">física, regulagem e tática de verdade na classe Optimist</div>
+  <div id="profilegrid" style="pointer-events:auto">
+    <label>Nome <input type="text" id="opt-name" maxlength="12" placeholder="VOCÊ"></label>
+    <label>Peso do velejador <input type="range" id="opt-crew" min="30" max="55" value="42">
+      <span class="v" id="opt-crew-v">42 kg</span></label>
+    <label>Dicas de regulagem <input type="checkbox" id="opt-hints" checked></label>
+    <label>Ajudante de escota <input type="checkbox" id="opt-assist"></label>
+  </div>
+  <button id="btn-continue">Continuar ▸</button>
+  <div class="helpnote">
+    <b>Como jogar:</b> ←/→ leme · ↑/↓ escota · A/Q bolina · W/S escora ·
+    <b>R regulagem da vela</b> (espicha, esteira, burro e contraburro, com a vela em wireframe) ·
+    E virada automática · L laylines · X acelerar tempo · H ajuda completa.<br>
+    Contravento: mantenha o barco <b>plano</b>, cace quase tudo e aproveite as rajadas.
+    Popa: solte a escota (~90°), erga a bolina, vela cheia.
+    As manchas <b>escuras</b> na água são rajadas — busque elas!
+  </div>
+</div>
+
+<!-- Tela 2 — instrução de regata (condições sorteadas) -->
+<div id="briefing" class="overlay">
+  <div id="briefing-card">
+    <h2>⚑ Instrução de Regata</h2>
+    <div id="briefing-body"></div>
+    <div class="btnrow">
+      <button id="btn-alter" class="secondary">Alterar</button>
+      <button id="btn-start-brief">LARGAR!</button>
+    </div>
+  </div>
+</div>
+
+<!-- Tela 3 — opções completas (botão Alterar) -->
+<div id="menu-options" class="overlay">
+  <h2 style="margin-bottom:16px">Alterar condições da regata</h2>
+  <div id="optgrid" style="pointer-events:auto">
+    <label>Vento médio <input type="range" id="opt-wind" min="4" max="22" value="10">
+      <span class="v" id="opt-wind-v">10 nós</span></label>
+    <label>Estabilidade do vento
+      <select id="opt-stab">
+        <option value="estavel">estável</option>
+        <option value="normal" selected>oscilante</option>
+        <option value="instavel">muito instável</option>
+      </select></label>
+    <label>Percurso
+      <select id="opt-course">
+        <option value="wl">barla-sota (W/L)</option>
+        <option value="trap" selected>trapézio IODA</option>
+      </select></label>
+    <label>Contravento
+      <select id="opt-beat">
+        <option value="220" selected>curto (220 m)</option>
+        <option value="300">médio (300 m)</option>
+        <option value="450">longo (450 m)</option>
+      </select></label>
+    <label>Voltas
+      <select id="opt-laps"><option value="1" selected>1</option><option value="2">2</option></select></label>
+    <label>Adversários
+      <select id="opt-rivals"><option>3</option><option selected>5</option><option>7</option><option>9</option></select></label>
+    <label>Pré-largada
+      <select id="opt-prestart">
+        <option value="90">90 s (rápida)</option>
+        <option value="180" selected>3 min</option>
+        <option value="300">5 min (RRS 26)</option>
+      </select></label>
+    <label>Bandeira de preparação
+      <select id="opt-flag">
+        <option value="P" selected>P (pode voltar se queimar)</option>
+        <option value="U">U (queimou = UFD)</option>
+      </select></label>
+    <label>Regatas na série
+      <select id="opt-races"><option>1</option><option selected>3</option><option>5</option></select></label>
+  </div>
+  <div class="btnrow">
+    <button id="btn-back-brief" class="secondary">◂ Voltar</button>
+    <button id="btn-start">LARGAR!</button>
+  </div>
+</div>
+
+<!-- Tela de regulagem da vela (R) — a regata CONTINUA rodando por trás -->
+<div id="sailscreen">
+  <div id="sail-left">
+    <h3>⚙ Regulagem da vela</h3>
+    <div id="sail-bars">
+      <div class="bar-group">
+        <div class="bar"><div class="fill" id="sail-sprit-fill"></div><div class="optmark" id="sail-sprit-opt"></div></div>
+        Espicha<br><span class="keys">Q caça / A solta</span>
+      </div>
+      <div class="bar-group">
+        <div class="bar"><div class="fill" id="sail-out-fill"></div><div class="optmark" id="sail-out-opt"></div></div>
+        Esteira<br><span class="keys">W caça / S solta</span>
+      </div>
+      <div class="bar-group">
+        <div class="bar"><div class="fill" id="sail-vang-fill"></div><div class="optmark" id="sail-vang-opt"></div></div>
+        Burro<br><span class="keys">E caça / D solta</span>
+      </div>
+      <div class="bar-group">
+        <select id="sail-cb">
+          <option value="0">0 voltas</option>
+          <option value="1">1 volta</option>
+          <option value="2">2 voltas</option>
+          <option value="3">3 voltas</option>
+          <option value="4">4 voltas</option>
+          <option value="5">5 voltas</option>
+        </select>
+        Contraburro<br><span class="keys">T caça / G solta</span><br>
+        <span class="keys" id="sail-cb-opt-txt"></span>
+      </div>
+    </div>
+    <div id="sail-info"></div>
+    <div class="sail-note">⚠ A regata continua correndo!<br><b>R</b> fecha</div>
+  </div>
+  <canvas id="sailcv" width="560" height="470"></canvas>
+</div>
+
+<!-- Resultados -->
+<div id="results" class="overlay"></div>
+
+<!-- Ajuda -->
+<div id="help">
+  <h2>Ajuda — Simulador de Optimist</h2>
+  <h3>Comandos</h3>
+  <kbd>←</kbd><kbd>→</kbd> leme &nbsp; <kbd>↑</kbd> caçar escota &nbsp; <kbd>↓</kbd> soltar escota &nbsp;
+  <kbd>A</kbd>/<kbd>Q</kbd> abaixar/erguer bolina &nbsp; <kbd>W</kbd>/<kbd>S</kbd> escorar mais/sentar p/ dentro &nbsp;
+  <kbd>R</kbd> regulagem da vela (lá: <kbd>Q</kbd>/<kbd>A</kbd> espicha, <kbd>W</kbd>/<kbd>S</kbd> esteira,
+  <kbd>E</kbd>/<kbd>D</kbd> burro, <kbd>T</kbd>/<kbd>G</kbd> contraburro — uma volta por toque, 0 a 5) &nbsp;
+  <kbd>E</kbd> virada/jibe automático &nbsp; <kbd>L</kbd> laylines &nbsp;
+  <kbd>Z</kbd> zonas &nbsp; <kbd>D</kbd> dicas &nbsp; <kbd>X</kbd> tempo 1×/2×/4× &nbsp;
+  <kbd>P</kbd> pausa &nbsp; <kbd>M</kbd> som &nbsp; <kbd>+</kbd>/<kbd>−</kbd>/roda zoom
+  <h3>Velejando o Optimist</h3>
+  A vela gera força como uma asa: o ângulo entre o <b>vento aparente</b> (biruta amarela na proa)
+  e a vela é o ângulo de ataque. Vela panejando = escota solta demais; vela estolada = caçada demais.
+  No contravento navegue a ~45° do vento real, barco <b>plano</b>: escore (W) conforme o vento
+  aperta — o meio do termômetro de escora é o velejador sentado na borda; abaixo disso ele senta
+  p/ dentro (ou leve p/ sotavento, técnica de vento bem fraco). Vento forte: caçe a esteira e
+  solte a espicha na tela R, e solte escota nas rajadas. Na popa: escota a ~90°, bolina erguida
+  (Q), vela cheia, burro caçado; cuidado com o jibe acidental em vento forte.
+  O <b>contraburro</b> segura a retranca no mastro: dê voltas conforme caça o burro, senão ele
+  repuxa a testa (vinco vertical, draft avante); voltas demais deixam a testa frouxa.
+  <h3>Tática</h3>
+  O vento oscila: navegando amurado, se a proa "cai" (refugada), <b>vire</b> — no outro bordo você
+  estará mais perto da marca. Rajadas = manchas escuras na água. Evite o <b>vento sujo</b>
+  (sombra dos outros barcos, ~6 comprimentos a sotavento do vento aparente deles).
+  Chegue na marca de barlavento pela <b>layline de boreste</b> (verde) para ter direito de rota.
+  <h3>Regras (auto-arbitradas)</h3>
+  <b>R10</b>: amurado a bombordo se mantém afastado de boreste. <b>R11</b>: barlavento se mantém
+  afastado de sotavento. <b>R12</b>: quem vem por popa se mantém afastado. <b>R13</b>: virando por
+  davante você não tem direitos. <b>R18</b>: na zona (círculo de 3 comprimentos), o barco de fora
+  dá espaço ao de dentro (não vale entre bordos opostos no contravento). Tocar marca =
+  <b>360°</b>; infração de rota = <b>720°</b> (gire no lugar até limpar). Queimar a largada (OCS):
+  volte inteiro para trás da linha e largue de novo.
+  <p style="margin-top:12px"><i>Pressione H para fechar.</i></p>
+</div>
+
+<script src="js/util.js"></script>
+<script src="js/wind.js"></script>
+<script src="js/boat.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/race.js"></script>
+<script src="js/render.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
