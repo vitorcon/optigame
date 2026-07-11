@@ -346,34 +346,157 @@ class Game {
 
   _renderBriefing() {
     const c = this.cfg;
-    const courseTxt = c.course === 'trap' ? 'trapézio IODA' : 'barla-sota (W/L)';
+    const courseTxt = c.course === 'trap' ? 'trapézio' : 'barla-sota (W/L)';
     const beatTxt = { 220: 'curto (220 m)', 300: 'médio (300 m)', 450: 'longo (450 m)' }[c.beat] || c.beat + ' m';
     const preTxt = c.prestart >= 300 ? '5 minutos (RRS 26)'
                  : c.prestart >= 180 ? '3 minutos' : c.prestart + ' segundos';
     const flagTxt = c.flag === 'P' ? 'Papa (P) — quem queimar a largada pode voltar'
                                    : 'Uniform (U) — quem queimar está fora (UFD)';
-    const kn = c.windKn;
-    const forca = kn < 8 ? 'vento fraco' : kn < 14 ? 'vento moderado' : 'vento forte';
-    const stabTxt = {
-      estavel: 'direção firme, oscilações de ±5°',
-      normal: 'direção oscilante, variações de ±11°',
-      instavel: 'vento muito instável, saltos de ±17° e entradas de rajada',
-    }[c.stability];
+    document.getElementById('briefing-evento').textContent =
+      'Simulador de Optimist · flotilha de ' + c.name;
     document.getElementById('briefing-body').innerHTML =
       '<ol>' +
       '<li><b>Percurso:</b> <span class="val">' + courseTxt + '</span>, ' +
         c.laps + (c.laps > 1 ? ' voltas' : ' volta') +
-        ' — contravento <span class="val">' + beatTxt + '</span>.</li>' +
+        ', marcas por bombordo — contravento <span class="val">' + beatTxt + '</span>.' +
+        ' Montagem conforme o Anexo 1.</li>' +
       '<li><b>Largada:</b> sequência de <span class="val">' + preTxt +
         '</span>, bandeira de preparação <span class="val">' + flagTxt + '</span>.</li>' +
       '<li><b>Frota:</b> <span class="val">' + (c.rivals + 1) + ' Optimists</span> (' +
         c.name + ' e ' + c.rivals + ' adversários).</li>' +
       '<li><b>Série:</b> ' + c.races + (c.races > 1 ? ' regatas' : ' regata') +
         (c.races >= 5 ? ', com 1 descarte' : '') + '.</li>' +
-      '<li><b>Previsão do tempo:</b> ' + forca + ', média de <span class="val">' +
-        kn + ' nós</span>, rajadas até ~' + Math.round(kn * 1.3) + ' nós; ' +
-        stabTxt + '.</li>' +
+      '<li><b>Tempo:</b> ' + this._weatherText(c) + '.</li>' +
       '</ol>';
+    document.getElementById('course-svg').innerHTML = this._courseSvg(c);
+    document.getElementById('course-legend').textContent =
+      c.course === 'trap'
+        ? 'Ordem de montagem: largada — bóia 1, bóia 2, gate 3, chegada.'
+        : 'Ordem: largada — bóia 1, gate' + (c.laps > 1 ? ' (×' + c.laps + ' voltas)' : '') +
+          ', chegada na própria linha.';
+    document.getElementById('weather-panel').innerHTML = this._weatherHtml(c);
+  }
+
+  _weatherText(c) {
+    const kn = c.windKn;
+    const forca = kn < 8 ? 'vento fraco' : kn < 14 ? 'vento moderado' : 'vento forte';
+    const stabTxt = {
+      estavel: 'direção firme (±5°)',
+      normal: 'direção oscilante (±11°)',
+      instavel: 'muito instável (±17°, entradas de rajada)',
+    }[c.stability];
+    return forca + ', <span class="val">' + kn + ' nós</span>, rajadas até ~' +
+      Math.round(kn * 1.3) + ' nós, ' + stabTxt;
+  }
+
+  // desenho do percurso (Anexo 1 do encarte), no estilo do croqui da
+  // instrução de regata: tinta azul-marinho sobre papel
+  _courseSvg(c) {
+    const INK = '#1e3a5f', BUOY = '#c85a2d', GATE = '#c99b1f', MUT = '#7b6f57';
+    const defs =
+      '<defs><marker id="arr" viewBox="0 0 8 8" refX="6.5" refY="4" ' +
+      'markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">' +
+      '<path d="M0,0 L8,4 L0,8 z" fill="' + INK + '"/></marker></defs>';
+    // barquinho (vela triangular + casco), âncora em (x,y) = popa do casco
+    const boat = (x, y, s) =>
+      '<g transform="translate(' + x + ',' + y + ') scale(' + (s || 1) + ')">' +
+      '<path d="M0,0 h11 l-2.4,3 h-6.2 z" fill="' + INK + '"/>' +
+      '<path d="M5.4,-1.2 l0,-9 l5.2,9 z" fill="none" stroke="' + INK + '" stroke-width="1.1"/>' +
+      '</g>';
+    const buoy = (x, y, fill) =>
+      '<circle cx="' + x + '" cy="' + y + '" r="4" fill="' + fill + '" ' +
+      'stroke="' + INK + '" stroke-width="1"/>';
+    const line = (x1, y1, x2, y2, dash, arrow) =>
+      '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 +
+      '" stroke="' + INK + '" stroke-width="1.5"' +
+      (dash ? ' stroke-dasharray="4 4"' : '') +
+      (arrow ? ' marker-end="url(#arr)"' : '') + '/>';
+    const txt = (x, y, s, anchor, size, fill) =>
+      '<text x="' + x + '" y="' + y + '" text-anchor="' + (anchor || 'middle') +
+      '" font-size="' + (size || 10) + '" fill="' + (fill || INK) +
+      '" font-family="Georgia, serif">' + s + '</text>';
+
+    // vento (comum aos dois percursos)
+    let s = defs +
+      line(160, 12, 160, 38, false, true) + txt(172, 28, 'VENTO', 'start', 9, MUT);
+
+    if (c.course === 'trap') {
+      s +=
+        // largada (canto inferior direito) + frota
+        buoy(204, 244, BUOY) + boat(248, 240, 1.15) + line(210, 243, 244, 240, true) +
+        boat(216, 270, 0.9) + boat(238, 266, 0.9) +
+        txt(232, 288, 'LARGADA', 'middle', 9, MUT) +
+        // pernas com setas
+        line(230, 234, 236, 90, false, true) +      // contravento
+        line(226, 68, 100, 92, false, true) +       // través p/ a esquerda
+        line(84, 108, 84, 210, false, true) +       // popa
+        line(87, 216, 90, 148, false, true) +       // contravento curto final
+        // bóias
+        buoy(238, 76, BUOY) + txt(248, 80, 'BÓIA 1', 'start') +
+        buoy(88, 98, BUOY) + txt(78, 90, 'BÓIA 2', 'end') +
+        buoy(70, 224, GATE) + buoy(100, 224, GATE) +
+        txt(85, 246, 'GATE 3', 'middle') +
+        // chegada: linha curta sob a bóia 2
+        line(76, 136, 100, 136, true) + boat(104, 133, 0.85) +
+        txt(112, 128, 'CHEGADA', 'start', 9, MUT) +
+        txt(252, 165, c.beat + ' m', 'start', 9, MUT);
+      if (c.laps > 1) s += txt(160, 170, '× ' + c.laps + ' VOLTAS', 'middle', 11, MUT);
+    } else {
+      s +=
+        buoy(116, 248, BUOY) + boat(210, 242, 1.15) + line(122, 247, 206, 243, true) +
+        boat(148, 274, 0.9) + boat(176, 270, 0.9) +
+        txt(166, 292, 'LARGADA E CHEGADA', 'middle', 9, MUT) +
+        line(172, 238, 168, 80, false, true) +      // contravento
+        line(156, 84, 150, 212, false, true) +      // popa
+        buoy(164, 66, BUOY) + txt(174, 62, 'BÓIA 1', 'start') +
+        buoy(146, 220, GATE) + buoy(178, 220, GATE) +
+        txt(162, 240, 'GATE', 'middle') +
+        txt(252, 165, c.beat + ' m', 'start', 9, MUT);
+      if (c.laps > 1) s += txt(110, 160, '× ' + c.laps + ' VOLTAS', 'middle', 11, MUT);
+    }
+    return s;
+  }
+
+  // previsão ilustrada: rosa com leque de oscilação + ondas pela força
+  _weatherHtml(c) {
+    const INK = '#1e3a5f', MUT = '#7b6f57';
+    const kn = c.windKn;
+    const amp = { estavel: 5, normal: 11, instavel: 17 }[c.stability];
+    const forca = kn < 8 ? 'fraco' : kn < 14 ? 'moderado' : 'forte';
+    const stabTxt = { estavel: 'direção firme', normal: 'direção oscilante',
+                      instavel: 'muito instável' }[c.stability];
+    // leque de oscilação: setor de ±amp em torno do vento (apontando p/ baixo)
+    const cx = 56, cy = 52, r = 40;
+    const a1 = (90 - amp * 2.2) * Math.PI / 180, a2 = (90 + amp * 2.2) * Math.PI / 180;
+    const fan = 'M' + cx + ',' + cy +
+      ' L' + (cx + r * Math.cos(a1)).toFixed(1) + ',' + (cy + r * Math.sin(a1)).toFixed(1) +
+      ' A' + r + ',' + r + ' 0 0 1 ' +
+      (cx + r * Math.cos(a2)).toFixed(1) + ',' + (cy + r * Math.sin(a2)).toFixed(1) + ' Z';
+    // ondas: quantidade/amplitude pela força
+    const nW = kn < 8 ? 1 : kn < 14 ? 2 : 3;
+    let waves = '';
+    for (let i = 0; i < nW; i++) {
+      const y = 106 + i * 6;
+      waves += '<path d="M' + (18 + i * 8) + ',' + y +
+        ' q8,-6 16,0 t16,0 t16,0 t16,0" fill="none" stroke="' + INK +
+        '" stroke-width="1.4" opacity="' + (0.85 - i * 0.2) + '"/>';
+    }
+    return '<svg width="118" height="122" viewBox="0 0 112 122">' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" ' +
+        'stroke="' + INK + '" stroke-width="1.2" opacity="0.5"/>' +
+      '<path d="' + fan + '" fill="' + INK + '" opacity="0.14"/>' +
+      '<text x="' + cx + '" y="9" text-anchor="middle" font-size="8.5" ' +
+        'fill="' + MUT + '" font-family="Georgia, serif">N</text>' +
+      '<line x1="' + cx + '" y1="' + (cy - r + 7) + '" x2="' + cx + '" y2="' +
+        (cy + r - 4) + '" stroke="' + INK + '" stroke-width="2.4" ' +
+        'marker-end="url(#warr)"/>' +
+      '<defs><marker id="warr" viewBox="0 0 8 8" refX="6.5" refY="4" ' +
+        'markerWidth="5" markerHeight="5" orient="auto">' +
+        '<path d="M0,0 L8,4 L0,8 z" fill="' + INK + '"/></marker></defs>' +
+      waves + '</svg>' +
+      '<div class="wtxt"><span class="big">' + kn + ' nós</span> · vento ' + forca +
+      '<br>rajadas até ~' + Math.round(kn * 1.3) + ' nós' +
+      '<br>' + stabTxt + ' (±' + amp + '°)</div>';
   }
 
   // ---------------- menu ----------------

@@ -96,13 +96,44 @@
   #profilegrid .v { color: #ffd12e; font-size: 12px; min-width: 46px; text-align: right; }
   #briefing, #menu-options { flex-direction: column; align-items: center;
     justify-content: center; padding: 24px; }
-  #briefing-card { background: rgba(6, 30, 46, 0.82); border: 1px solid
-    rgba(140,200,235,0.35); border-radius: 14px; padding: 26px 32px;
-    max-width: 600px; pointer-events: auto; }
-  #briefing-card h2 { color: #ffd12e; margin-bottom: 14px; }
-  #briefing-body ol { margin: 0 0 6px 22px; line-height: 1.75; font-size: 14.5px; }
-  #briefing-body b { color: #9fdcff; }
-  #briefing-body .val { color: #ffd12e; font-weight: 700; }
+  /* encarte de papel pregado no quadro de avisos */
+  #briefing-card { position: relative; background:
+    linear-gradient(180deg, #f8f3e6 0%, #f1e9d4 100%);
+    color: #26303e; border: 1px solid #d8ccae; border-radius: 6px;
+    padding: 26px 30px 20px; max-width: 900px; max-height: 94vh;
+    overflow: auto; pointer-events: auto;
+    box-shadow: 0 20px 55px rgba(0, 0, 0, 0.55); }
+  #briefing-card::before { /* percevejo */
+    content: ''; position: absolute; top: 9px; left: 50%; margin-left: -7px;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ff8a7a, #b3271e);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.35); }
+  #briefing-head { display: flex; align-items: center; gap: 14px;
+    border-bottom: 3px double #1e3a5f; padding-bottom: 10px; margin-bottom: 14px; }
+  #briefing-head svg { width: 30px; height: 40px; color: #1e3a5f; flex: none; }
+  #briefing-head h2 { color: #1e3a5f; margin: 0; font-size: 22px;
+    font-family: Georgia, 'Times New Roman', serif; letter-spacing: 1.5px; }
+  #briefing-head .evento { font-size: 12px; color: #7b6f57; margin-top: 2px; }
+  #briefing-cols { display: flex; gap: 26px; align-items: flex-start;
+    flex-wrap: wrap; }
+  #briefing-body { flex: 1; min-width: 300px; }
+  #briefing-body ol { margin: 0 0 6px 20px; line-height: 1.75; font-size: 14px; }
+  #briefing-body b { color: #1e3a5f; }
+  #briefing-body .val { color: #a03d2d; font-weight: 700; }
+  #briefing-visual { width: 330px; flex: none; }
+  .encarte-h { font-size: 10.5px; letter-spacing: 2.5px; color: #7b6f57;
+    font-weight: 700; margin: 8px 0 4px; }
+  #course-svg { width: 100%; background: #fcf8ec; border: 1px solid #d8ccae;
+    border-radius: 4px; display: block; }
+  #course-legend { font-size: 11px; color: #7b6f57; margin-top: 4px;
+    font-style: italic; }
+  #weather-panel { display: flex; gap: 12px; align-items: center;
+    background: #fcf8ec; border: 1px solid #d8ccae; border-radius: 4px;
+    padding: 8px 12px; margin-top: 4px; }
+  #weather-panel svg { flex: none; }
+  #weather-panel .wtxt { font-size: 12.5px; line-height: 1.6; color: #26303e; }
+  #weather-panel .wtxt .big { font-size: 21px; font-weight: 800; color: #1e3a5f; }
+  #briefing .btnrow { margin-top: 16px; }
   .btnrow { display: flex; gap: 14px; margin-top: 14px; justify-content: center; }
   button.secondary { background: #2a6d95; color: #eaf4fb; }
   button.secondary:hover { background: #3d84af; }
@@ -244,11 +275,28 @@
   </div>
 </div>
 
-<!-- Tela 2 — instrução de regata (condições sorteadas) -->
+<!-- Tela 2 — instrução de regata (encarte com condições sorteadas) -->
 <div id="briefing" class="overlay">
   <div id="briefing-card">
-    <h2>⚑ Instrução de Regata</h2>
-    <div id="briefing-body"></div>
+    <div id="briefing-head">
+      <svg viewBox="0 722.36 250 330" aria-hidden="true">
+        <path fill="currentColor" d="m 125,722.375 c -69.035594,0 -125,55.96441 -125,125 0,63.43673 47.270735,115.82415 108.5,123.90625 l 0,67.58095 -13.5,13.5 60,0 -13.5,-13.5 0,-67.58095 C 202.72926,963.19915 250,910.81173 250,847.375 c 0,-69.03559 -55.96441,-125 -125,-125 z m 0,30 c 52.46705,0 95,42.53295 95,95 0,46.83845 -33.89924,85.78192 -78.5,93.59375 l 0,-105.10657 13.5,-13.5 -60,0 13.5,13.5 0,105.10657 C 63.899244,933.15692 30,894.21345 30,847.375 c 0,-52.46705 42.532949,-95 95,-95 z"/>
+      </svg>
+      <div>
+        <h2>INSTRUÇÃO DE REGATA</h2>
+        <div class="evento" id="briefing-evento">Simulador de Optimist</div>
+      </div>
+    </div>
+    <div id="briefing-cols">
+      <div id="briefing-body"></div>
+      <div id="briefing-visual">
+        <div class="encarte-h">ANEXO 1 — PERCURSO</div>
+        <svg id="course-svg" viewBox="0 0 320 300"></svg>
+        <div id="course-legend"></div>
+        <div class="encarte-h">PREVISÃO DO TEMPO</div>
+        <div id="weather-panel"></div>
+      </div>
+    </div>
     <div class="btnrow">
       <button id="btn-alter" class="secondary">Alterar</button>
       <button id="btn-start-brief">LARGAR!</button>

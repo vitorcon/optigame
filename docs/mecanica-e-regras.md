@@ -3,9 +3,12 @@
 ## Fluxo
 
 Tela 1 (perfil: nome, peso 30-55 kg → escora, dicas de regulagem, ajudante
-de escota) → tela 2 "Instrução de Regata" (condições padrão preenchidas +
-previsão do tempo SORTEADA: vento 6-20 nós, estabilidade
-estável/oscilante/oscilante/instável) com botões **Alterar** e **LARGAR** →
+de escota) → tela 2 "Instrução de Regata" (encarte de papel com o croqui
+do percurso desenhado em SVG conforme as opções — Anexo 1, como nas IRs
+reais — e previsão do tempo ilustrada: rosa com leque de oscilação ±5/11/17°
+e ondas pela força; condições padrão preenchidas + clima SORTEADO: vento
+6-20 nós, estabilidade estável/oscilante/oscilante/instável) com botões
+**Alterar** e **LARGAR** →
 série de N regatas (1/3/5) → tela de resultados entre regatas →
 classificação final da série. O placar acumula em `Game.seriesScores`
 (low point; 1 descarte a partir de 5 regatas).
