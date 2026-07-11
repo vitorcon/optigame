@@ -138,6 +138,10 @@
   #sail-info { font-size: 13px; line-height: 1.6; color: #cfe8f5; min-height: 58px; }
   #sail-info b { color: #ffe95e; }
   .sail-note { font-size: 12px; color: #ffb02e; margin-top: 8px; line-height: 1.5; }
+  #sail-close { position: absolute; top: 6px; right: 14px; font-size: 26px;
+    line-height: 1; color: #9fdcff; cursor: pointer; pointer-events: auto;
+    padding: 4px 6px; }
+  #sail-close:hover { color: #fff; }
   #sailcv { background: rgba(10, 45, 68, 0.55); border-radius: 10px; }
 
   #results { text-align: center; padding: 30px; pointer-events: auto; }
@@ -301,6 +305,7 @@
 
 <!-- Tela de regulagem da vela (R) — a regata CONTINUA rodando por trás -->
 <div id="sailscreen">
+  <div id="sail-close" title="Fechar (R)">×</div>
   <div id="sail-left">
     <h3>⚙ Regulagem da vela</h3>
     <div id="sail-bars">

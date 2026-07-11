@@ -167,12 +167,14 @@ class Game {
   }
 
   _autoTack() {
-    // vira por davante (ou jibe) espelhando o TWA atual
+    // vira por davante (ou jibe) espelhando o TWA atual.
+    // twa = twd − proa, logo a proa atual é twd − twa e a espelhada é
+    // twd + twa (com o sinal errado o "alvo" era a própria proa: a tecla
+    // E não fazia nada)
     const b = this.player;
     if (b.capsized) return;
     const twd = b.localWindDir;
-    const mirrored = normAng(twd - b.twa);   // espelha o ângulo
-    this.autoTackTarget = mirrored;
+    this.autoTackTarget = normAng(twd + b.twa);
   }
 
   _playerInput(dt) {
@@ -416,6 +418,10 @@ class Game {
     });
     document.getElementById('btn-back-brief').addEventListener('click', () =>
       this._showBriefing(false));
+    // X da tela de regulagem: fecha com o mouse (equivale a apertar R)
+    document.getElementById('sail-close').addEventListener('click', () => {
+      if (this.sailScreen) this._toggleSailScreen();
+    });
     // dropdown do contraburro (tela R); devolve o foco ao jogo p/ as teclas
     const cbSel = document.getElementById('sail-cb');
     cbSel.addEventListener('change', () => {
