@@ -29,9 +29,17 @@ class Game {
       hints: true, sheetAssist: false,
     };
 
+    // modo celular: tela de toque → sliders de leme/escota + escora e
+    // bolina automáticas ("?touch=1" força, p/ testar no desktop)
+    this.isTouch = matchMedia('(pointer: coarse)').matches ||
+      location.search.indexOf('touch=1') >= 0;
+    if (this.isTouch) document.body.classList.add('touch');
+    this.touchRudder = null;   // posição do slider de leme (null = solto)
+
     this._audio = null;
     this._bindUI();
     this._bindKeys();
+    this._bindTouch();
     window.addEventListener('resize', () => this.renderer.resize());
     this.renderer.resize();
 
@@ -44,6 +52,8 @@ class Game {
     if (this.muted) return;
     if (!this._audio) this._audio = new (window.AudioContext || window.webkitAudioContext)();
     const ctx = this._audio;
+    // iOS: o contexto nasce suspenso até um gesto do usuário
+    if (ctx.state === 'suspended') ctx.resume();
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sawtooth'; o.frequency.value = 220;
     g.gain.setValueAtTime(0.12, ctx.currentTime);
@@ -166,6 +176,111 @@ class Game {
     }, { passive: false });
   }
 
+  // ---------------- controles de toque (celular) ----------------
+  _bindTouch() {
+    const $ = id => document.getElementById(id);
+
+    // slider de leme: arrasta p/ os lados, solta e a cana centra
+    const tiller = $('tiller'), tknob = $('tiller-knob');
+    let tillerDrag = false;
+    const setRud = clientX => {
+      const r = tiller.getBoundingClientRect();
+      const half = r.width / 2 - 26;
+      const v = clamp((clientX - (r.left + r.width / 2)) / half, -1, 1);
+      this.touchRudder = v;
+      tknob.style.left = 'calc(50% + ' + (v * half).toFixed(0) + 'px)';
+    };
+    tiller.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      tillerDrag = true;
+      setRud(e.clientX);
+      try { tiller.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    tiller.addEventListener('pointermove', e => { if (tillerDrag) setRud(e.clientX); });
+    const tillerRelease = () => {
+      tillerDrag = false;
+      this.touchRudder = null;              // mola: cana volta ao centro
+      tknob.style.left = '50%';
+    };
+    tiller.addEventListener('pointerup', tillerRelease);
+    tiller.addEventListener('pointercancel', tillerRelease);
+
+    // slider de escota: posição direta (cima = caçada, baixo = solta)
+    const sheet = $('sheet-ctl'), sknob = $('sheet-knob');
+    this._sheetDragging = false;
+    const setSheet = clientY => {
+      if (!this.player) return;
+      const r = sheet.getBoundingClientRect();
+      const v = clamp((clientY - r.top - 26) / (r.height - 52), 0, 1);
+      this.player.sheet = v;
+      this.lastSheetKeyT = this.simTime;
+    };
+    sheet.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      this._sheetDragging = true;
+      setSheet(e.clientY);
+      try { sheet.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    sheet.addEventListener('pointermove', e => { if (this._sheetDragging) setSheet(e.clientY); });
+    sheet.addEventListener('pointerup', () => this._sheetDragging = false);
+    sheet.addEventListener('pointercancel', () => this._sheetDragging = false);
+    this._sheetKnob = sknob;
+
+    // botões
+    $('tb-tack').addEventListener('click', () => {
+      if (this.state === 'race' && !this.sailScreen) this._autoTack();
+    });
+    $('tb-sail').addEventListener('click', () => {
+      if (this.state === 'race') this._toggleSailScreen();
+    });
+    $('tb-time').addEventListener('click', () => {
+      if (this.state !== 'race') return;
+      this.timeScale = this.timeScale >= 4 ? 1 : this.timeScale * 2;
+      $('tb-time').textContent = '⏩ ' + this.timeScale + '×';
+    });
+    $('tb-pause').addEventListener('click', () => {
+      if (this.state === 'race') this.paused = !this.paused;
+    });
+
+    // pinça = zoom no canvas do mar
+    let pinchD = null;
+    const dist2 = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    this.canvas.addEventListener('touchstart', e => {
+      if (e.touches.length === 2) pinchD = dist2(e.touches);
+    }, { passive: true });
+    this.canvas.addEventListener('touchmove', e => {
+      if (e.touches.length === 2 && pinchD) {
+        e.preventDefault();
+        const d = dist2(e.touches);
+        this.renderer.cam.zoom = clamp(this.renderer.cam.zoom * d / pinchD, 1.8, 26);
+        pinchD = d;
+      }
+    }, { passive: false });
+    this.canvas.addEventListener('touchend', () => pinchD = null);
+
+    // tela R: termômetros arrastáveis (toque OU mouse) — espicha/esteira/burro
+    const bindBar = (barId, set) => {
+      const bar = $(barId + '-fill').parentElement;
+      let drag = false;
+      const apply = clientY => {
+        if (!this.player) return;
+        const r = bar.getBoundingClientRect();
+        set(this.player, clamp(1 - (clientY - r.top) / r.height, 0, 1));
+      };
+      bar.addEventListener('pointerdown', e => {
+        e.preventDefault(); drag = true;
+        apply(e.clientY);
+        try { bar.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      bar.addEventListener('pointermove', e => { if (drag) apply(e.clientY); });
+      bar.addEventListener('pointerup', () => drag = false);
+      bar.addEventListener('pointercancel', () => drag = false);
+    };
+    bindBar('sail-sprit', (b, v) => b.sprit = v);
+    bindBar('sail-out', (b, v) => b.outhaul = v);
+    bindBar('sail-vang', (b, v) => b.vang = v);
+  }
+
   _autoTack() {
     // vira por davante (ou jibe) espelhando o TWA atual.
     // twa = twd − proa, logo a proa atual é twd − twa e a espelhada é
@@ -188,6 +303,7 @@ class Game {
     if (k['arrowright']) rudDir += 1;
 
     let rudTarget = 0;
+    let manual = rudDir !== 0;
     if (rudDir !== 0) {
       if (Math.sign(this._rudHoldDir || 0) !== rudDir) this._rudHold = 0;
       this._rudHoldDir = rudDir;
@@ -198,10 +314,16 @@ class Game {
       this._rudHold = 0;
     }
 
-    // virada automática (tecla E) tem controle total do leme
+    // leme por toque: o slider comanda a posição da cana diretamente
+    if (this.touchRudder !== null) {
+      rudTarget = this.touchRudder;
+      if (Math.abs(this.touchRudder) > 0.2) manual = true;
+    }
+
+    // virada automática (tecla E / botão VIRAR) tem controle total do leme
     if (this.autoTackTarget !== null) {
       const err = angDiff(this.autoTackTarget, b.heading);
-      if (Math.abs(err) < 6 * DEG || rudDir !== 0) {
+      if (Math.abs(err) < 6 * DEG || manual) {
         this.autoTackTarget = null;
       } else {
         rudTarget = clamp(err * 2.5, -1, 1);
@@ -237,6 +359,15 @@ class Game {
       if (k['q']) b.board = clamp(b.board - 0.8 * dt, 0, 1);
       if (k['w']) b.hike = clamp(b.hike + 0.9 * dt, 0, 1);
       if (k['s']) b.hike = clamp(b.hike - 0.9 * dt, 0, 1);
+    }
+
+    // modo celular: escora e bolina automáticas (mesma lógica da IA) —
+    // no toque o jogador cuida de leme, escota e tática
+    if (this.isTouch) {
+      let hikeWant = clamp(b.heelRatio * 1.15 - 0.05, 0.12, 1);
+      if (Math.abs(b.twa) < 100 * DEG && b.tws > 4) hikeWant = Math.max(hikeWant, 0.6);
+      b.hike = approach(b.hike, hikeWant, dt, 0.4);
+      b.board = approach(b.board, Math.abs(b.twa) > 120 * DEG ? 0.2 : 1.0, dt, 1.5);
     }
   }
 
@@ -614,6 +745,12 @@ class Game {
     setBar('bar-hike', b.hike, clamp(b.heelRatio * 1.15 - 0.05, 0.05, 1));
 
     if (this.sailScreen) this._updateSailScreen();
+
+    // modo celular: o botão do slider de escota acompanha o valor real
+    if (this.isTouch && !this._sheetDragging && this._sheetKnob) {
+      const h = document.getElementById('sheet-ctl').getBoundingClientRect().height;
+      this._sheetKnob.style.top = (4 + b.sheet * (h - 52)).toFixed(0) + 'px';
+    }
 
     // medidores centrados (zero no meio, enche p/ o lado real)
     const setCenterMeter = (id, v, color) => {

@@ -29,7 +29,15 @@ Cockpit: ←/→ leme (progressivo: toque ~35%, segurando chega a 100% em ~1 s);
 ↑/↓ escota; A/Q bolina (contínua); W/S escora. E = virada/jibe automático
 (espelha o TWA). **R** = tela de regulagem (espicha Q/A, esteira W/S, burro
 E/D, contraburro T/G — discreto, uma volta por toque, 0-5 voltas, ou pelo
-dropdown com o mouse) com wireframe da vela — **a regata não pausa**. L laylines, Z zonas,
+dropdown com o mouse) com wireframe da vela — **a regata não pausa**.
+
+**Modo celular** (detecção por `pointer: coarse`; `?touch=1` força p/
+testar): slider horizontal de leme na base (solta → cana centra), slider
+vertical de escota à direita (cima caça), botões VIRAR/VELA/⏩/⏸ à
+esquerda, pinça = zoom. Escora e bolina são AUTOMÁTICAS (mesma lógica da
+IA). Na tela R os termômetros são arrastáveis (toque ou mouse). HUD
+compacto: sem termômetros nem classificação; minimapa some em altura
+<500 px. Tudo client-side, mesmo link. L laylines, Z zonas,
 D dicas, X tempo 1×/2×/4×, P pausa, M som, +/−/roda zoom (1,8-26 px/m),
 Tab/H ajuda, Enter avança telas.
 

@@ -27,6 +27,12 @@ Não precisa instalar nada:
 | X | Acelerar o tempo (1×/2×/4×) · P pausa · M som |
 | + / − / roda do mouse | Zoom · Tab/H ajuda |
 
+**No celular** o jogo detecta a tela de toque e troca os controles:
+slider de leme na base (solte para centrar), slider de escota à direita,
+botões VIRAR/VELA/tempo/pausa, pinça para zoom — escora e bolina ficam
+automáticas, e os termômetros da tela de regulagem são arrastáveis.
+Melhor em paisagem (celular deitado).
+
 ## O modelo físico (js/boat.js)
 
 Cada barco integra forças a 90 Hz:
